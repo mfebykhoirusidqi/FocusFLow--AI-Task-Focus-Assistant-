@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="FocusFlow — Smart productivity app that adapts to any task." />
+  <meta name="theme-color" content="#2563EB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+  <title>FocusFlow — Smart Task Manager</title>
+
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/static/icon-512.png" type="image/png" />
+  <link rel="apple-touch-icon" href="/static/icon-512.png" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand:   '#2563EB',
+            'brand-dark': '#1d4ed8',
+            'brand-light': '#eff6ff',
+            // priority palette
+            'pri-high':   '#ef4444',
+            'pri-high-bg':'#fff1f1',
+            'pri-med':    '#2563EB',
+            'pri-med-bg': '#eff6ff',
+            'pri-low':    '#10b981',
+            'pri-low-bg': '#ecfdf5',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          animation: {
+            'slide-up':  'slide-up 0.4s cubic-bezier(0.16,1,0.3,1)',
+            'slide-down':'slide-down 0.35s cubic-bezier(0.16,1,0.3,1)',
+            'fade-in':   'fade-in 0.3s ease-out',
+            'scale-in':  'scale-in 0.25s cubic-bezier(0.16,1,0.3,1)',
+            'pop':       'pop 0.4s cubic-bezier(0.68,-0.55,0.265,1.55)',
+          },
+          keyframes: {
+            'slide-up':   { '0%':{ transform:'translateY(40px)', opacity:'0' }, '100%':{ transform:'translateY(0)', opacity:'1' } },
+            'slide-down': { '0%':{ transform:'translateY(-16px)', opacity:'0' }, '100%':{ transform:'translateY(0)', opacity:'1' } },
+            'fade-in':    { '0%':{ opacity:'0' }, '100%':{ opacity:'1' } },
+            'scale-in':   { '0%':{ transform:'scale(0.92)', opacity:'0' }, '100%':{ transform:'scale(1)', opacity:'1' } },
+            'pop':        { '0%':{ transform:'scale(0)', opacity:'0' }, '70%':{ transform:'scale(1.12)' }, '100%':{ transform:'scale(1)', opacity:'1' } },
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ── Reset & Base ─────────────────────────────── */
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #f1f5f9;
+      color: #1e293b;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+    /* ── App Shell ────────────────────────────────── */
+    .app-shell {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      background: #f1f5f9;
+      position: relative;
+    }
+
+    /* ── Dashboard Hero Card ─────────────────────── */
+    .hero-card {
+      background: linear-gradient(135deg, #1e40af 0%, #2563EB 60%, #3b82f6 100%);
+      border-radius: 0 0 32px 32px;
+      padding: 20px 20px 32px;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero-card::before {
+      content: '';
+      position: absolute;
+      top: -60px; right: -60px;
+      width: 200px; height: 200px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.06);
+    }
+    .hero-card::after {
+      content: '';
+      position: absolute;
+      bottom: -40px; left: -20px;
+      width: 160px; height: 160px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.04);
+    }
+
+    /* ── Stats Pills ─────────────────────────────── */
+    .stat-pill {
+      background: white;
+      border-radius: 20px;
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      transition: transform 0.2s, box-shadow 0.2s;
+      cursor: default;
+    }
+    .stat-pill:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0,0,0,0.12); }
+    .stat-pill-icon {
+      width: 44px; height: 44px;
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+
+    /* ── Task Cards by Priority ─────────────────── */
+    /* HIGH → red card */
+    .task-card-high {
+      background: #fff;
+      border-left: 5px solid #ef4444;
+      box-shadow: 0 2px 10px rgba(239,68,68,0.08);
+    }
+    .task-card-high:hover { box-shadow: 0 6px 20px rgba(239,68,68,0.15); }
+    .task-card-high .card-accent { background: #fef2f2; }
+    .task-card-high .card-priority-dot { background: #ef4444; }
+    .task-card-high .task-title-text { color: #1e293b; }
+
+    /* MEDIUM → blue card */
+    .task-card-medium {
+      background: #fff;
+      border-left: 5px solid #2563EB;
+      box-shadow: 0 2px 10px rgba(37,99,235,0.08);
+    }
+    .task-card-medium:hover { box-shadow: 0 6px 20px rgba(37,99,235,0.15); }
+    .task-card-medium .card-accent { background: #eff6ff; }
+    .task-card-medium .card-priority-dot { background: #2563EB; }
+    .task-card-medium .task-title-text { color: #1e293b; }
+
+    /* LOW → green card */
+    .task-card-low {
+      background: #fff;
+      border-left: 5px solid #10b981;
+      box-shadow: 0 2px 10px rgba(16,185,129,0.08);
+    }
+    .task-card-low:hover { box-shadow: 0 6px 20px rgba(16,185,129,0.15); }
+    .task-card-low .card-accent { background: #ecfdf5; }
+    .task-card-low .card-priority-dot { background: #10b981; }
+    .task-card-low .task-title-text { color: #1e293b; }
+
+    /* Common card styles */
+    .task-card {
+      border-radius: 16px;
+      overflow: hidden;
+      transition: all 0.2s cubic-bezier(0.16,1,0.3,1);
+    }
+    .task-card-inner {
+      padding: 14px 16px;
+    }
+
+    /* ── Priority badge pill ─────────────────────── */
+    .badge-high   { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
+    .badge-medium { background: #dbeafe; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .badge-low    { background: #d1fae5; color: #059669; border: 1px solid #a7f3d0; }
+
+    /* ── Custom checkbox ─────────────────────────── */
+    .task-checkbox {
+      appearance: none; -webkit-appearance: none;
+      width: 22px; height: 22px;
+      border: 2.5px solid #cbd5e1;
+      border-radius: 50%;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+      background: #fff;
+    }
+    .task-checkbox:hover { border-color: #2563EB; }
+    .task-checkbox:checked { background: #2563EB; border-color: #2563EB; }
+    .task-checkbox:checked::after {
+      content: '✓';
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-weight: 800; font-size: 12px;
+    }
+
+    /* ── Filter Tabs ─────────────────────────────── */
+    .tab-filter-pill {
+      display: flex;
+      background: white;
+      border-radius: 14px;
+      padding: 4px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+      margin: 0 20px;
+    }
+    .tab-filter {
+      flex: 1; padding: 9px 8px;
+      border-radius: 10px;
+      font-size: 12px; font-weight: 600;
+      text-align: center;
+      color: #64748b;
+      transition: all 0.25s cubic-bezier(0.16,1,0.3,1);
+      border: none; background: transparent; cursor: pointer;
+    }
+    .tab-filter.active {
+      background: #2563EB;
+      color: white;
+      box-shadow: 0 4px 12px rgba(37,99,235,0.35);
+    }
+    .tab-filter:not(.active):hover { background: #f1f5f9; color: #334155; }
+
+    /* ── Modal & Overlay ─────────────────────────── */
+    .modal-backdrop {
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    .modal-sheet {
+      border-radius: 28px 28px 0 0;
+    }
+
+    /* ── Tab underline (modal tabs) ─────────────── */
+    .tab-btn {
+      position: relative; color: #94a3b8;
+      transition: color 0.2s;
+      background: none; border: none; cursor: pointer; padding-bottom: 10px;
+    }
+    .tab-btn::after {
+      content: ''; position: absolute;
+      bottom: 0; left: 50%; width: 0; height: 3px;
+      background: #2563EB; border-radius: 2px;
+      transition: all 0.3s cubic-bezier(0.16,1,0.3,1);
+      transform: translateX(-50%);
+    }
+    .tab-btn.active::after { width: 100%; }
+    .tab-btn.active { color: #2563EB; font-weight: 700; }
+
+    /* ── Completed task ──────────────────────────── */
+    .task-completed .task-title-text {
+      text-decoration: line-through;
+      color: #94a3b8;
+    }
+    .task-completed { opacity: 0.65; }
+
+    /* ── FAB ─────────────────────────────────────── */
+    .fab {
+      background: linear-gradient(135deg, #2563EB, #1d4ed8);
+      color: white;
+      box-shadow: 0 8px 25px rgba(37,99,235,0.45);
+      transition: all 0.3s cubic-bezier(0.16,1,0.3,1);
+    }
+    .fab:hover { transform: scale(1.08) rotate(90deg); box-shadow: 0 12px 30px rgba(37,99,235,0.55); }
+    .fab:active { transform: scale(0.93); }
+
+    /* ── Search bar ──────────────────────────────── */
+    .search-bar {
+      background: white;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 11px 16px;
+      transition: all 0.2s;
+    }
+    .search-bar:focus { border-color: #2563EB; box-shadow: 0 0 0 4px rgba(37,99,235,0.1); outline: none; }
+
+    /* ── Toast ───────────────────────────────────── */
+    .toast { animation: slide-down 0.4s cubic-bezier(0.16,1,0.3,1); }
+
+    /* ── Focus Mode ──────────────────────────────── */
+    .focus-overlay {
+      background: white;
+      z-index: 100;
+    }
+    .focus-timer-ring {
+      width: 260px; height: 260px;
+      border-radius: 50%;
+      background: #eff6ff;
+      border: 10px solid #dbeafe;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: inset 0 4px 8px rgba(0,0,0,0.04), 0 20px 40px rgba(37,99,235,0.12);
+      position: relative;
+    }
+    .focus-timer-ring::after {
+      content: '';
+      position: absolute; inset: 0;
+      border-radius: 50%;
+      border: 3px solid rgba(37,99,235,0.15);
+      animation: rotate-ring 10s linear infinite;
+    }
+    @keyframes rotate-ring {
+      to { transform: rotate(360deg); }
+    }
+    .focus-escape-shake { animation: shake 0.5s cubic-bezier(0.36,0.07,0.19,0.97); }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+      20%, 40%, 60%, 80% { transform: translateX(5px); }
+    }
+    .focus-progress-track { height: 6px; background: #e2e8f0; border-radius: 4px; overflow: hidden; }
+    .focus-progress-fill  { height: 100%; background: #2563EB; border-radius: 4px; transition: width 1s linear; }
+
+    /* ── Mood Tracker ────────────────────────────── */
+    .mood-btn {
+      width: 70px; height: 70px; border-radius: 18px;
+      background: #f8fafc; border: 1.5px solid #e2e8f0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      cursor: pointer; transition: all 0.2s cubic-bezier(0.16,1,0.3,1);
+    }
+    .mood-btn:hover { transform: translateY(-3px); border-color: #93c5fd; box-shadow: 0 6px 12px rgba(0,0,0,0.07); }
+    .mood-btn:active { transform: scale(0.94); }
+    .mood-btn.selected { border-color: #2563EB; background: #eff6ff; box-shadow: 0 0 0 3px rgba(37,99,235,0.18); }
+
+    /* ── Login Screen ────────────────────────────── */
+    .login-overlay { background: linear-gradient(160deg, #eff6ff 0%, #f8fafc 100%); z-index: 200; }
+    .login-input {
+      background: white; border: 2px solid #e2e8f0; color: #1e293b;
+      transition: all 0.2s;
+    }
+    .login-input:focus { border-color: #2563EB; box-shadow: 0 0 0 4px rgba(37,99,235,0.1); outline: none; }
+    .login-btn {
+      background: linear-gradient(135deg, #2563EB, #1d4ed8);
+      color: white;
+      transition: all 0.3s;
+      box-shadow: 0 6px 16px rgba(37,99,235,0.35);
+    }
+    .login-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(37,99,235,0.4); }
+    .login-btn:active { transform: scale(0.97); }
+    .login-btn:disabled { background: #cbd5e1; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    /* ── Form inputs ─────────────────────────────── */
+    .form-input {
+      width: 100%; background: #f8fafc; border: 1.5px solid #e2e8f0;
+      border-radius: 12px; padding: 10px 14px;
+      font-size: 14px; color: #1e293b; font-family: 'Inter', sans-serif;
+      transition: all 0.2s;
+    }
+    .form-input:focus { border-color: #2563EB; outline: none; box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+    .form-input::placeholder { color: #94a3b8; }
+    .form-label { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; display: block; }
+
+    /* ── Avatar circle ───────────────────────────── */
+    .avatar-ring {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: rgba(255,255,255,0.2);
+      border: 2.5px solid rgba(255,255,255,0.5);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .avatar-ring:hover { background: rgba(255,255,255,0.3); transform: scale(1.05); }
+
+    /* ── Section header ──────────────────────────── */
+    .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .section-title { font-size: 17px; font-weight: 800; color: #0f172a; }
+
+    /* ── Empty state ─────────────────────────────── */
+    .empty-card {
+      background: white; border-radius: 20px; padding: 40px 20px;
+      text-align: center; border: 1.5px dashed #e2e8f0;
+    }
+  </style>
+</head>
+
+<body class="antialiased">
+<div class="app-shell">
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!--  LOGIN SCREEN                                 -->
+  <!-- ══════════════════════════════════════════════ -->
+  <div id="login-overlay" class="login-overlay fixed inset-0 flex flex-col items-center justify-center p-6">
+    <div class="w-full max-w-sm text-center">
+      <!-- Logo -->
+      <div class="mb-8">
+        <div class="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-to-br from-blue-600 to-blue-500 shadow-xl mb-4">
+          <span class="text-3xl">⚡</span>
+        </div>
+        <h1 class="text-3xl font-black tracking-tight text-slate-800 mt-1">
+          Focus<span class="text-brand">Flow</span>
+        </h1>
+        <p class="text-sm text-slate-500 mt-1.5">Your smart productivity companion</p>
+      </div>
+
+      <!-- Input -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 text-left mb-4">
+        <label class="form-label">Your Name</label>
+        <input id="login-name" type="text" placeholder="Enter your name..."
+          class="login-input w-full rounded-xl px-4 py-3 text-base font-semibold placeholder-slate-400"
+          maxlength="30" autocomplete="off" />
+      </div>
+
+      <!-- Submit -->
+      <button id="btn-login" class="login-btn w-full py-3.5 rounded-xl font-bold text-sm" disabled>
+        Get Started 🚀
+      </button>
+      <p class="text-[11px] text-slate-400 mt-4">Personalized reminders for any task, any goal.</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!--  DASHBOARD HERO                               -->
+  <!-- ══════════════════════════════════════════════ -->
+  <div class="hero-card relative z-10">
+    <!-- Top bar -->
+    <div class="flex items-center justify-between mb-5 relative z-10">
+      <div>
+        <p class="text-blue-200 text-xs font-semibold tracking-wide uppercase" id="header-date">Loading...</p>
+        <h1 class="text-white font-black text-lg mt-0.5">
+          <span id="header-greeting" class="font-medium text-blue-100">Good morning, </span>
+          <span id="header-name"></span>
+        </h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <!-- Notif bell -->
+        <button id="btn-notif-permission"
+          class="w-10 h-10 rounded-full flex items-center justify-center bg-white/15 text-white hover:bg-white/25 transition-all"
+          title="Enable notifications">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+        </button>
+        <!-- Avatar -->
+        <div class="avatar-ring">🙋</div>
+      </div>
+    </div>
+
+    <!-- Headline + count -->
+    <div class="relative z-10 mb-5">
+      <p class="text-white text-xl font-black leading-snug">
+        You have <span id="total-task-count" class="text-yellow-300">0</span> tasks<br/>
+        <span class="font-medium text-blue-100">this session 📌</span>
+      </p>
+    </div>
+
+    <!-- Progress row -->
+    <div class="relative z-10">
+      <div class="flex items-center justify-between text-blue-200 text-xs font-semibold mb-2">
+        <span>Overall Progress</span>
+        <span id="stats-badge">0/0 done</span>
+      </div>
+      <div class="h-2.5 bg-white/20 rounded-full overflow-hidden">
+        <div id="progress-bar" class="h-full rounded-full bg-white transition-all duration-700 ease-out" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!--  QUICK STATS PILLS                            -->
+  <!-- ══════════════════════════════════════════════ -->
+  <div class="px-5 -mt-5 relative z-20">
+    <div class="grid grid-cols-3 gap-3">
+      <!-- To-Do -->
+      <div class="stat-pill">
+        <div class="stat-pill-icon bg-red-50">📋</div>
+        <span id="count-todo" class="text-xl font-black text-slate-800">0</span>
+        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">To-Do</span>
+      </div>
+      <!-- In Progress -->
+      <div class="stat-pill">
+        <div class="stat-pill-icon bg-blue-50">⚡</div>
+        <span id="count-inprogress" class="text-xl font-black text-brand">0</span>
+        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Active</span>
+      </div>
+      <!-- Done -->
+      <div class="stat-pill">
+        <div class="stat-pill-icon bg-green-50">✅</div>
+        <span id="count-done" class="text-xl font-black text-emerald-600">0</span>
+        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Done</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!--  SEARCH BAR                                   -->
+  <!-- ══════════════════════════════════════════════ -->
+  <div class="px-5 mt-5">
+    <div class="relative">
+      <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0"/>
+      </svg>
+      <input id="search-input" type="text" placeholder="Search a task..."
+        class="search-bar w-full pl-10 pr-4 text-sm font-medium text-slate-700 placeholder-slate-400" />
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!--  TASK FILTER TABS                             -->
+  <!-- ══════════════════════════════════════════════ -->
+  <div class="tab-filter-pill mt-4">
+    <button class="tab-filter active" data-filter="today">📅 Today</button>
+    <button class="tab-filter" data-filter="upcoming">📆 Upcoming</button>
+    <button class="tab-filter" data-filter="all">📋 All Tasks</button>
+  </div>
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!--  TASK LIST                                    -->
+  <!-- ══════════════════════════════════════════════ -->
+  <main class="px-5 mt-5 pb-32">
+    <div class="section-header">
+      <span class="section-title">Your Tasks</span>
+      <span class="text-xs font-semibold text-brand bg-brand-light px-3 py-1 rounded-full" id="task-count-label">0 tasks</span>
+    </div>
+
+    <!-- Task list container -->
+    <div id="task-list" class="space-y-3"></div>
+
+    <!-- Empty state -->
+    <div id="empty-state" class="hidden">
+      <div class="empty-card">
+        <div class="text-5xl mb-3">🗂️</div>
+        <h3 class="text-base font-bold text-slate-700">No tasks yet!</h3>
+        <p class="text-xs text-slate-500 mt-2 leading-relaxed">
+          Tap the <span class="text-brand font-bold text-sm">+</span> button to add a task<br/>
+          or use ✨ AI to auto-plan your day.
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!--  FAB                                          -->
+  <!-- ══════════════════════════════════════════════ -->
+  <button id="fab-add"
+    class="fab fixed bottom-8 right-5 z-40 w-14 h-14 rounded-2xl flex items-center justify-center font-black text-2xl"
+    aria-label="Add new task">
+    +
+  </button>
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!--  MODAL: Add Task                              -->
+  <!-- ══════════════════════════════════════════════ -->
+  <div id="modal-overlay"
+    class="modal-backdrop fixed inset-0 z-50 hidden items-end justify-center"
+    style="display:none;">
+    <div id="modal-sheet"
+      class="modal-sheet w-full max-w-lg bg-white shadow-2xl px-6 pt-4 pb-10 animate-slide-up overflow-y-auto"
+      style="max-height: 92dvh;">
+
+      <!-- Drag handle -->
+      <div class="flex justify-center mb-4">
+        <div class="w-10 h-1.5 bg-slate-200 rounded-full"></div>
+      </div>
+
+      <!-- Title -->
+      <div class="flex items-center justify-between mb-5">
+        <h2 class="text-lg font-black text-slate-800">Add New Task</h2>
+        <button id="btn-modal-close" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 transition-all">
+          ✕
+        </button>
+      </div>
+
+      <!-- Tabs -->
+      <div class="flex gap-6 border-b border-slate-100 mb-5">
+        <button class="tab-btn active text-sm font-semibold" data-tab="manual">✏️ Manual</button>
+        <button class="tab-btn text-sm font-semibold" data-tab="ai">✨ AI Magic</button>
+      </div>
+
+      <!-- ── Manual Tab ───────────────────────────── -->
+      <div id="tab-manual" class="space-y-4">
+        <div>
+          <label class="form-label">Task Title</label>
+          <input id="input-title" type="text" placeholder="e.g. Fix login bug in Python API"
+            class="form-input" />
+        </div>
+        <div>
+          <label class="form-label">Description</label>
+          <textarea id="input-desc" rows="2" placeholder="What needs to be done..."
+            class="form-input resize-none"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="form-label">Duration (min)</label>
+            <input id="input-duration" type="number" value="60" min="5" max="480" class="form-input" />
+          </div>
+          <div>
+            <label class="form-label">Priority</label>
+            <select id="input-priority" class="form-input cursor-pointer appearance-none">
+              <option value="low">🟢 Low</option>
+              <option value="medium" selected>🔵 Medium</option>
+              <option value="high">🔴 High</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="form-label">Start Time</label>
+          <input id="input-start" type="datetime-local" class="form-input cursor-pointer" />
+        </div>
+        <button id="btn-save-manual"
+          class="w-full py-3.5 rounded-2xl font-bold text-white bg-gradient-to-r from-blue-600 to-brand hover:from-blue-700 hover:to-brand-dark transition-all active:scale-[0.98] shadow-lg shadow-blue-200 text-sm mt-2">
+          Save Task ✓
+        </button>
+      </div>
+
+      <!-- ── AI Tab ─────────────────────────────── -->
+      <div id="tab-ai" class="space-y-4 hidden">
+        <div class="bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl p-4">
+          <div class="flex items-center gap-2 mb-2">
+            <div class="w-8 h-8 rounded-lg bg-brand flex items-center justify-center text-white text-sm">🤖</div>
+            <span class="text-sm font-bold text-brand">AI Planning Assistant</span>
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Describe your goal in plain language. AI will break it into daily tasks with smart reminders.
+          </p>
+        </div>
+        <div>
+          <label class="form-label">Your Goal / Prompt</label>
+          <textarea id="input-ai-prompt" rows="5"
+            placeholder="e.g. Plan 3 hours of Python coding for my company project..."
+            class="form-input resize-none"></textarea>
+        </div>
+        <button id="btn-generate-ai"
+          class="w-full py-3.5 rounded-2xl font-bold text-white transition-all active:scale-[0.98] relative overflow-hidden bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 shadow-lg shadow-blue-200 text-sm">
+          <span id="ai-btn-text">✨ Generate Schedule</span>
+          <span id="ai-btn-loading" class="hidden absolute inset-0 flex items-center justify-center">
+            <svg class="animate-spin w-5 h-5 text-white" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+            </svg>
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!--  FOCUS MODE OVERLAY                           -->
+  <!-- ══════════════════════════════════════════════ -->
+  <div id="focus-overlay" class="focus-overlay fixed inset-0 hidden flex-col items-center justify-center p-6" style="display:none;">
+
+    <!-- Top bar -->
+    <div class="absolute top-0 left-0 right-0 px-6 pt-safe pt-8 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <div class="w-2 h-2 rounded-full bg-brand animate-pulse"></div>
+        <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Focus Session</span>
+      </div>
+      <button id="btn-focus-quit"
+        class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 border border-slate-200 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 transition-all">
+        End Session
+      </button>
+    </div>
+
+    <!-- Timer ring -->
+    <div class="focus-timer-ring">
+      <div class="text-center px-6 w-full">
+        <div id="focus-timer-display" class="text-5xl font-black text-brand tracking-tight" style="font-variant-numeric: tabular-nums;">25:00</div>
+        <div id="focus-task-title" class="text-xs font-semibold text-slate-400 mt-2 truncate">Task Name</div>
+      </div>
+    </div>
+
+    <!-- Progress -->
+    <div class="w-full max-w-xs mt-7">
+      <div class="focus-progress-track">
+        <div id="focus-progress-fill" class="focus-progress-fill" style="width:100%;"></div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div id="focus-escape-section" class="mt-7 w-full max-w-xs">
+      <div class="grid grid-cols-2 gap-3">
+        <div class="bg-rose-50 border border-rose-100 px-4 py-3 rounded-2xl text-center">
+          <span class="text-[10px] text-rose-400 uppercase tracking-wider font-bold block">Interrupts</span>
+          <div id="focus-escape-count" class="text-2xl font-black text-rose-500 mt-1">0</div>
+        </div>
+        <div class="bg-blue-50 border border-blue-100 px-4 py-3 rounded-2xl text-center">
+          <span class="text-[10px] text-brand uppercase tracking-wider font-bold block">Elapsed</span>
+          <div id="focus-elapsed" class="text-2xl font-black text-brand mt-1">0m</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shame message -->
+    <div id="focus-shame-msg" class="mt-4 w-full max-w-xs hidden">
+      <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3 animate-scale-in text-center">
+        <p id="focus-shame-text" class="text-xs text-rose-700 font-semibold"></p>
+      </div>
+    </div>
+
+    <p id="focus-quote" class="mt-6 text-xs text-slate-400 italic max-w-xs text-center font-medium leading-relaxed">
+      "Focus is a matter of deciding what you're not going to do."
+    </p>
+  </div>
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!--  MOOD TRACKER POPUP                           -->
+  <!-- ══════════════════════════════════════════════ -->
+  <div id="mood-overlay" class="modal-backdrop fixed inset-0 z-[105] hidden items-center justify-center p-6" style="display:none;">
+    <div id="mood-popup" class="w-full max-w-sm bg-white rounded-3xl shadow-2xl px-6 pt-6 pb-6 animate-scale-in">
+      <div class="text-center mb-5">
+        <div class="text-4xl mb-2">🎉</div>
+        <h3 class="text-lg font-black text-slate-800">Task Completed!</h3>
+        <p id="mood-task-name" class="text-xs text-slate-500 mt-1 truncate">Task Name</p>
+        <p class="text-sm text-slate-600 mt-3 font-medium">How are you feeling?</p>
+      </div>
+
+      <div id="mood-options" class="flex justify-center gap-3 mb-3">
+        <button class="mood-btn" data-mood="semangat" onclick="selectMood('semangat')">
+          <span class="text-2xl">😊</span>
+          <span class="text-[10px] font-bold text-slate-600">Great</span>
+        </button>
+        <button class="mood-btn" data-mood="biasa" onclick="selectMood('biasa')">
+          <span class="text-2xl">😐</span>
+          <span class="text-[10px] font-bold text-slate-600">Okay</span>
+        </button>
+        <button class="mood-btn" data-mood="capek" onclick="selectMood('capek')">
+          <span class="text-2xl">😩</span>
+          <span class="text-[10px] font-bold text-slate-600">Tired</span>
+        </button>
+        <button class="mood-btn" data-mood="stres" onclick="selectMood('stres')">
+          <span class="text-2xl">😤</span>
+          <span class="text-[10px] font-bold text-slate-600">Stressed</span>
+        </button>
+      </div>
+
+      <div id="mood-response" class="hidden mt-4">
+        <div class="bg-blue-50 rounded-2xl p-4 border border-blue-100">
+          <div class="flex items-start gap-3">
+            <span class="text-xl flex-shrink-0" id="mood-response-emoji">💬</span>
+            <div>
+              <p id="mood-response-text" class="text-sm text-slate-700 font-medium leading-relaxed"></p>
+              <a id="mood-response-link" href="#" target="_blank" rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 mt-3 px-3 py-1.5 rounded-xl text-xs font-bold transition-all bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-sm">
+                <span id="mood-link-text">Listen</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-mood-close" onclick="closeMoodTracker()"
+        class="w-full mt-4 py-2.5 rounded-2xl font-bold text-sm text-slate-600 border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-all">
+        Close
+      </button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!--  TOAST Container                              -->
+  <!-- ══════════════════════════════════════════════ -->
+  <div id="toast-container" class="fixed top-5 left-1/2 -translate-x-1/2 z-[110] space-y-2 pointer-events-none w-full max-w-xs px-4"></div>
+
+  <!-- App Script -->
+  <script src="/static/app.js"></script>
+</div>
+</body>
+</html>
